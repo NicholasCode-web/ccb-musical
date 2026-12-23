@@ -1,0 +1,8 @@
+.git
+**/node_modules
+**/.react-router
+**/pb_data
+**/pb_snapshots
+**/.env
+**/*.log
+dist

@@ -1,0 +1,57 @@
+services:
+   pocketbase:
+    build:
+      context: ./apps/pocketbase
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      PB_ENCRYPTION_KEY: ${PB_ENCRYPTION_KEY:?Configure PB_ENCRYPTION_KEY in .env}
+      PB_SUPERUSER_EMAIL: ${PB_SUPERUSER_EMAIL:?Configure PB_SUPERUSER_EMAIL in .env}
+      PB_SUPERUSER_PASSWORD: ${PB_SUPERUSER_PASSWORD:?Configure PB_SUPERUSER_PASSWORD in .env}
+    volumes:
+      - pocketbase_data:/data
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8090/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        VITE_POCKETBASE_URL: /pb
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      POCKETBASE_URL: http://pocketbase:8090
+
+    depends_on:
+      pocketbase:
+        condition: service_healthy
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-:80}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+      - pocketbase
+
+volumes:
+  pocketbase_data:
+  caddy_data:
+  caddy_config:
